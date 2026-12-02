@@ -122,7 +122,7 @@
 
         <!-- Subtle Drop-on-Preset Hint Toast -->
         <div id="slot-hint-toast" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-slate-900/90 border border-amber-500/50 text-amber-300 text-xs font-medium shadow-lg pointer-events-none">
-          Drop part directly onto a Driver (IN) or Driven (OUT) slot to replace it!
+          Drop part directly onto a Drive or Driven slot to replace it!
         </div>
       </div>
     </main>
@@ -229,11 +229,11 @@
     ];
 
     const WORM_PARTS = [
-      { type: 'worm', teeth: 1,  label: 'Worm Gear', sub: '1-Start (IN)', radiusStuds: 0.6 },
-      { type: 'gear', teeth: 8,  label: '8T Spur',   sub: '1 stud Ø',     radiusStuds: 0.5 },
-      { type: 'gear', teeth: 16, label: '16T Spur',  sub: '2 studs Ø',    radiusStuds: 1.0 },
-      { type: 'gear', teeth: 24, label: '24T Spur',  sub: '3 studs Ø',    radiusStuds: 1.5 },
-      { type: 'gear', teeth: 40, label: '40T Spur',  sub: '5 studs Ø',    radiusStuds: 2.5 },
+      { type: 'worm', teeth: 1,  label: 'Worm Gear', sub: '1-Start (Drive)', radiusStuds: 0.55 },
+      { type: 'gear', teeth: 8,  label: '8T Spur',   sub: '1 stud Ø',       radiusStuds: 0.5 },
+      { type: 'gear', teeth: 16, label: '16T Spur',  sub: '2 studs Ø',      radiusStuds: 1.0 },
+      { type: 'gear', teeth: 24, label: '24T Spur',  sub: '3 studs Ø',      radiusStuds: 1.5 },
+      { type: 'gear', teeth: 40, label: '40T Spur',  sub: '5 studs Ø',      radiusStuds: 2.5 },
     ];
 
     const BELT_PARTS = [
@@ -460,7 +460,7 @@
       if (isolated.length > 0 && !state.gearWarning) {
         state.gearWarning = {
           type: 'warn',
-          msg: `${isolated.length} gear(s) not meshed with Driver (IN).`,
+          msg: `${isolated.length} gear(s) not meshed with Drive.`,
         };
       }
     }
@@ -482,8 +482,8 @@
       modeBadge.textContent = `${newMode.toUpperCase()} TRANSMISSION`;
       gridHint.textContent = newMode === 'gear'
         ? '• Drag gears onto grid (or onto existing gears to replace)'
-        : '• Drag parts onto Driver (IN) or Driven (OUT) slots to replace';
-      dockSubtitle.textContent = newMode === 'gear' ? 'Drag onto grid' : 'Drop on IN/OUT slot';
+        : '• Drag parts onto Drive or Driven slots to replace';
+      dockSubtitle.textContent = newMode === 'gear' ? 'Drag onto grid' : 'Drop on Drive/Driven slot';
 
       if (newMode === 'gear') {
         solveGearTrain();
@@ -506,7 +506,7 @@
           </div>
           <div class="flex gap-2">
             <button id="btn-set-driver" ${!sel || sel.isDriver ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200">
-              Set as IN
+              Set as Drive
             </button>
             <button id="btn-del-gear" ${!sel || sel.isDriver ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-semibold border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 text-rose-300">
               🗑 Remove
@@ -633,9 +633,9 @@
     function updateExplanation() {
       const notes = {
         gear: 'Drag gears onto the stud grid. Ideal distance is (N₁+N₂)/16 studs (e.g. 8T+24T = 2 studs).',
-        chain: 'Drop sprockets onto IN/OUT slots. Chain drives rotate in the same direction.',
-        worm: '1-Start Worm advances 1 tooth per rev (1:N ratio) and is self-locking against back-driving.',
-        belt: 'Drop Bush or Pulleys onto IN/OUT slots. High load causes rubber band slip.',
+        chain: 'Drop sprockets onto Drive or Driven slots. Chain drives rotate in the same direction.',
+        worm: '1-Start Worm meshes at the spur top, advances 1 tooth per rev (1:N), and self-locks.',
+        belt: 'Drop Bush or Pulleys onto Drive or Driven slots. High load causes rubber band slip.',
       };
       modeExplanation.textContent = notes[state.mode];
     }
@@ -643,6 +643,26 @@
     // =========================================================================
     // 7. CANVAS DRAG & DROP + POINTER INTERACTIONS
     // =========================================================================
+    function getWormMeshingGeometry() {
+      // Spur gear pitch radius in studs (8T=0.5, 16T=1.0, 24T=1.5, 40T=2.5) + tooth tip extension
+      const spurPitchStuds = state.wormDrivenTeeth / 16;
+      const spurOuterStuds = spurPitchStuds + 0.1;
+      // Worm half-thickness in studs so its helical threads interlock with spur teeth
+      const wormHalfHeightStuds = 0.42;
+      const meshOverlapStuds = 0.08;
+      const drivenX = 0;
+      const drivenY = spurPitchStuds > 1.5 ? 0.6 : 0.75;
+      const driverX = 0;
+      const driverY = drivenY - (spurOuterStuds + wormHalfHeightStuds - meshOverlapStuds);
+      const contactY = drivenY - spurOuterStuds + meshOverlapStuds * 0.5;
+
+      return {
+        driver: { x: driverX, y: driverY, rStuds: wormHalfHeightStuds },
+        driven: { x: drivenX, y: drivenY, rStuds: spurPitchStuds },
+        contact: { x: 0, y: contactY },
+      };
+    }
+
     function getSlotPositions() {
       if (state.mode === 'chain') {
         const half = Math.floor(state.chainSpacingStuds / 2);
@@ -652,10 +672,10 @@
         };
       }
       if (state.mode === 'worm') {
-        const spurR = state.wormDrivenTeeth / 16;
+        const geom = getWormMeshingGeometry();
         return {
-          driver: { gx: 0, gy: -Math.ceil(spurR + 1), rStuds: 1.0 },
-          driven: { gx: 0, gy: 1, rStuds: spurR },
+          driver: { gx: geom.driver.x, gy: geom.driver.y, rStuds: geom.driver.rStuds },
+          driven: { gx: geom.driven.x, gy: geom.driven.y, rStuds: geom.driven.rStuds },
         };
       }
       if (state.mode === 'belt') {
@@ -1065,12 +1085,12 @@
 
       if (badge) {
         ctx.save();
-        ctx.fillStyle = badge === 'IN' ? '#0284c7' : '#d97706';
+        ctx.fillStyle = badge === 'DRIVE' ? '#0284c7' : '#d97706';
         ctx.beginPath();
-        ctx.roundRect(x - 16, y - outerR - 20, 32, 16, 4);
+        ctx.roundRect(x - 24, y - outerR - 20, 48, 16, 4);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(badge, x, y - outerR - 12);
@@ -1085,7 +1105,7 @@
       state.gears.forEach((g) => {
         const pos = gridToPx(g.gx, g.gy);
         const color = g.illegal ? 'red' : g.isDriver ? 'sky' : g.connected ? 'amber' : 'slate';
-        const badge = g.isDriver ? 'IN' : g.id === lastDrivenId ? 'OUT' : null;
+        const badge = g.isDriver ? 'DRIVE' : g.id === lastDrivenId ? 'DRIVEN' : null;
         drawGear(pos.x, pos.y, g.teeth, g.angle, color, false, g.id === state.selectedGearId, badge);
       });
     }
@@ -1125,47 +1145,93 @@
       ctx.stroke();
       ctx.restore();
 
-      drawGear(p1.x, p1.y, state.chainDriverTeeth, state.chainDriverAngle, 'sky', true, state.hoverSlot === 'driver', 'IN');
-      drawGear(p2.x, p2.y, state.chainDrivenTeeth, state.chainDrivenAngle, 'amber', true, state.hoverSlot === 'driven', 'OUT');
+      drawGear(p1.x, p1.y, state.chainDriverTeeth, state.chainDriverAngle, 'sky', true, state.hoverSlot === 'driver', 'DRIVE');
+      drawGear(p2.x, p2.y, state.chainDrivenTeeth, state.chainDrivenAngle, 'amber', true, state.hoverSlot === 'driven', 'DRIVEN');
     }
 
     function renderWormMode() {
-      const slots = getSlotPositions();
-      const pDriver = gridToPx(slots.driver.gx, slots.driver.gy);
-      const pDriven = gridToPx(slots.driven.gx, slots.driven.gy);
+      const geom = getWormMeshingGeometry();
+      const pDriver = gridToPx(geom.driver.x, geom.driver.y);
+      const pDriven = gridToPx(geom.driven.x, geom.driven.y);
+      const pContact = gridToPx(geom.contact.x, geom.contact.y);
+
+      // Vertical support beam connecting the 90-degree offset axles cleanly behind the spur
       drawTechnicBeam(pDriver.x, pDriver.y, pDriven.x, pDriven.y);
 
-      drawGear(pDriven.x, pDriven.y, state.wormDrivenTeeth, state.wormDrivenAngle, 'amber', false, state.hoverSlot === 'driven', 'OUT');
+      // Driven spur gear meshed at the top
+      drawGear(pDriven.x, pDriven.y, state.wormDrivenTeeth, state.wormDrivenAngle, 'amber', false, state.hoverSlot === 'driven', 'DRIVEN');
 
-      // Worm Gear
-      const wormW = studPx * 2.4;
-      const wormH = studPx * 0.85;
+      // Worm Gear (1-start helical screw) positioned so its threads physically mesh with the spur teeth
+      const wormW = studPx * 2.5;
+      const wormH = geom.driver.rStuds * 2 * studPx;
       ctx.save();
       ctx.translate(pDriver.x, pDriver.y);
       ctx.fillStyle = '#0f172a';
       ctx.strokeStyle = state.hoverSlot === 'driver' ? '#ffffff' : '#38bdf8';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = state.hoverSlot === 'driver' ? 3 : 2;
       ctx.beginPath();
-      ctx.roundRect(-wormW / 2, -wormH / 2, wormW, wormH, 6);
+      ctx.roundRect(-wormW / 2, -wormH / 2, wormW, wormH, 5);
       ctx.fill();
       ctx.stroke();
 
+      // Helical thread ribs sweeping horizontally as worm rotates
       ctx.save();
       ctx.beginPath();
       ctx.rect(-wormW / 2 + 2, -wormH / 2 + 2, wormW - 4, wormH - 4);
       ctx.clip();
-      const pitch = studPx * 0.45;
-      const phase = ((state.wormDriverAngle / (Math.PI * 2)) % 1) * pitch;
-      ctx.strokeStyle = '#38bdf8';
-      ctx.lineWidth = 3;
-      for (let x = -wormW / 2 - pitch; x < wormW / 2 + pitch; x += pitch) {
+      const pitch = studPx * 0.42;
+      const dirSign = state.inputRPM >= 0 ? 1 : -1;
+      const phase = ((((state.wormDriverAngle / (Math.PI * 2)) % 1) + 1) % 1) * pitch * dirSign;
+      const tilt = dirSign * pitch * 0.35;
+
+      for (let x = -wormW / 2 - pitch * 2; x < wormW / 2 + pitch * 2; x += pitch) {
+        const tx = x + phase;
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
         ctx.beginPath();
-        ctx.moveTo(x + phase, -wormH / 2);
-        ctx.lineTo(x + phase + pitch * 0.4, wormH / 2);
+        ctx.moveTo(tx - pitch * 0.22, -wormH / 2);
+        ctx.lineTo(tx + pitch * 0.22, -wormH / 2);
+        ctx.lineTo(tx + pitch * 0.22 + tilt, wormH / 2);
+        ctx.lineTo(tx - pitch * 0.22 + tilt, wormH / 2);
+        ctx.closePath();
+        ctx.fill();
         ctx.stroke();
       }
       ctx.restore();
+
+      // Drive axle end-caps on left/right of worm
+      ctx.fillStyle = '#38bdf8';
+      ctx.fillRect(-wormW / 2 - studPx * 0.28, -studPx * 0.1, studPx * 0.28, studPx * 0.2);
+      ctx.fillRect(wormW / 2, -studPx * 0.1, studPx * 0.28, studPx * 0.2);
       ctx.restore();
+
+      // DRIVE badge above worm gear
+      ctx.save();
+      ctx.fillStyle = '#0284c7';
+      ctx.beginPath();
+      ctx.roundRect(pDriver.x - 24, pDriver.y - wormH / 2 - 20, 48, 16, 4);
+      ctx.fill();
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('DRIVE', pDriver.x, pDriver.y - wormH / 2 - 12);
+      ctx.restore();
+
+      // Subtle meshing contact indicator where worm thread pushes spur gear tooth
+      if (!state.backDriveTest && Math.abs(state.inputRPM) > 0 && state.isPlaying) {
+        const pulse = 0.65 + 0.35 * Math.sin(state.wormDriverAngle * 4);
+        ctx.save();
+        ctx.strokeStyle = `rgba(251, 191, 36, ${pulse})`;
+        ctx.fillStyle = `rgba(251, 191, 36, ${pulse * 0.25})`;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(pContact.x, pContact.y, studPx * 0.18, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
+      }
     }
 
     function renderBeltMode(tel) {
@@ -1200,8 +1266,8 @@
       ctx.stroke();
       ctx.restore();
 
-      drawPulley(p1.x, p1.y, r1, state.beltDriverAngle, '#38bdf8', state.hoverSlot === 'driver', 'IN');
-      drawPulley(p2.x, p2.y, r2, state.beltDrivenAngle, '#fbbf24', state.hoverSlot === 'driven', 'OUT');
+      drawPulley(p1.x, p1.y, r1, state.beltDriverAngle, '#38bdf8', state.hoverSlot === 'driver', 'DRIVE');
+      drawPulley(p2.x, p2.y, r2, state.beltDrivenAngle, '#fbbf24', state.hoverSlot === 'driven', 'DRIVEN');
     }
 
     function drawPulley(x, y, r, angle, color, isHovered, badge) {
@@ -1220,12 +1286,12 @@
 
       if (badge) {
         ctx.save();
-        ctx.fillStyle = badge === 'IN' ? '#0284c7' : '#d97706';
+        ctx.fillStyle = badge === 'DRIVE' ? '#0284c7' : '#d97706';
         ctx.beginPath();
-        ctx.roundRect(x - 16, y - r - 20, 32, 16, 4);
+        ctx.roundRect(x - 24, y - r - 20, 48, 16, 4);
         ctx.fill();
         ctx.fillStyle = '#ffffff';
-        ctx.font = 'bold 10px "JetBrains Mono", monospace';
+        ctx.font = 'bold 9.5px "JetBrains Mono", monospace';
         ctx.textAlign = 'center';
         ctx.textBaseline = 'middle';
         ctx.fillText(badge, x, y - r - 12);
@@ -1256,8 +1322,10 @@
           state.chainDrivenAngle += outRad * dt;
           state.chainPhase += inRad * (state.chainDriverTeeth / 16) * studPx * dt;
         } else if (state.mode === 'worm') {
-          state.wormDriverAngle += inRad * dt;
-          state.wormDrivenAngle += outRad * dt;
+          const wormDelta = inRad * dt;
+          state.wormDriverAngle += wormDelta;
+          // 1 full revolution of 1-start worm advances spur gear by exactly 1 tooth (2*PI / teeth)
+          state.wormDrivenAngle += (wormDelta / (Math.PI * 2)) * ((Math.PI * 2) / state.wormDrivenTeeth);
         } else if (state.mode === 'belt') {
           state.beltDriverAngle += inRad * dt;
           state.beltDrivenAngle += outRad * dt;
