@@ -3,28 +3,16 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LEGO® Technic Transmission Lab — STEM & Robotics</title>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <title>Transmission Lab: LEGO® Technic gears, chains, worms and belts</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700;800&display=swap" rel="stylesheet" />
-  <script>
-    tailwind.config = {
-      darkMode: 'class',
-      theme: {
-        extend: {
-          fontFamily: {
-            sans: ['Inter', 'system-ui', 'sans-serif'],
-            mono: ['JetBrains Mono', 'monospace'],
-          },
-        },
-      },
-    };
-  </script>
+  <!-- Inter: open apertures and a tall x-height keep 12-14px labels legible on a classroom projector.
+       JetBrains Mono: used only for numeric readouts, where fixed-width digits stop the values jittering as they change. -->
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet" />
   <style>
     html, body {
       height: 100dvh;
-      width: 100vw;
+      width: 100%;
       margin: 0;
       padding: 0;
       overflow: hidden;
@@ -32,179 +20,138 @@
       color: #f8fafc;
       user-select: none;
     }
+    button, label[for], select, summary, input[type="range"], input[type="radio"] { cursor: pointer; }
+    button:disabled { cursor: not-allowed; }
+    :focus-visible { outline: 2px solid #f8fafc; outline-offset: 2px; }
     input[type="range"] {
       -webkit-appearance: none;
       appearance: none;
       background: transparent;
-      cursor: pointer;
     }
     input[type="range"]::-webkit-slider-runnable-track {
       height: 6px;
       border-radius: 9999px;
       background: #1e293b;
-      border: 1px solid #334155;
+      border: 1px solid #64748b;
     }
     input[type="range"]::-webkit-slider-thumb {
       -webkit-appearance: none;
       appearance: none;
-      width: 16px;
-      height: 16px;
+      width: 18px;
+      height: 18px;
       border-radius: 9999px;
-      background: #38bdf8;
+      background: #f8fafc;
       border: 2px solid #0f172a;
-      margin-top: -6px;
-      box-shadow: 0 0 8px rgba(56, 189, 248, 0.5);
+      margin-top: -7px;
     }
-    .part-card {
-      cursor: grab;
-      transition: transform 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
+    .part-card { cursor: grab; transition: border-color 0.12s ease, background-color 0.12s ease; }
+    .part-card:active { cursor: grabbing; }
+    @media (pointer: coarse) {
+      button { min-height: 44px; }
+      input[type="range"] { min-height: 44px; }
+      input[type="range"]::-webkit-slider-thumb { width: 28px; height: 28px; margin-top: -12px; }
     }
-    .part-card:active {
-      cursor: grabbing;
-      transform: scale(0.96);
+    @media (prefers-reduced-motion: reduce) {
+      * { transition: none !important; }
     }
   </style>
 </head>
-<body class="flex flex-col h-[100dvh] w-screen overflow-hidden font-sans antialiased">
+<body class="flex flex-col h-[100dvh] w-full overflow-hidden font-sans antialiased">
+  <noscript><p class="p-4 text-slate-100">This simulator needs JavaScript. Turn it on for this page and reload.</p></noscript>
 
-  <!-- 1. TOP HEADER BAR -->
-  <header class="shrink-0 h-12 border-b border-slate-800 bg-slate-950/95 px-4 flex items-center justify-between gap-3 z-30">
-    <div class="flex items-center gap-2.5 min-w-0">
-      <div class="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-400/30 flex items-center justify-center shrink-0">
-        <svg class="w-4 h-4 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3" />
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z" />
-        </svg>
-      </div>
-      <div class="truncate">
-        <h1 class="text-sm font-bold tracking-tight text-white truncate">LEGO® Technic Transmission Lab</h1>
-      </div>
-    </div>
+  <header class="shrink-0 border-b border-slate-800 bg-slate-950 px-4 py-2 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 z-30">
+    <h1 class="order-1 text-base font-semibold text-white">LEGO® Technic Transmission Lab</h1>
 
-    <!-- 4 Mode Tabs -->
-    <nav class="flex items-center gap-1 bg-slate-900 p-1 rounded-lg border border-slate-800" aria-label="Drivetrain Modes">
-      <button data-mode="gear" class="mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-sky-500 text-slate-950">1. Gear</button>
-      <button data-mode="chain" class="mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">2. Chain</button>
-      <button data-mode="worm" class="mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">3. Snail (Worm)</button>
-      <button data-mode="belt" class="mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800">4. Belt</button>
+    <nav class="order-3 sm:order-2 w-full sm:w-auto flex flex-wrap items-center gap-1" aria-label="Drivetrain mode">
+      <button type="button" data-mode="gear" aria-pressed="true" class="mode-tab px-3 py-1.5 rounded-md text-sm font-semibold bg-slate-100 text-slate-950">Gear</button>
+      <button type="button" data-mode="chain" aria-pressed="false" class="mode-tab px-3 py-1.5 rounded-md text-sm font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 hover:text-white">Chain</button>
+      <button type="button" data-mode="worm" aria-pressed="false" class="mode-tab px-3 py-1.5 rounded-md text-sm font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 hover:text-white">Worm (snail)</button>
+      <button type="button" data-mode="belt" aria-pressed="false" class="mode-tab px-3 py-1.5 rounded-md text-sm font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 hover:text-white">Belt</button>
     </nav>
 
-    <button id="btn-reset" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition-colors shrink-0">
-      ↺ Reset
-    </button>
+    <button type="button" id="btn-reset" class="order-2 sm:order-3 px-3 py-1.5 rounded-md text-sm font-semibold text-slate-100 border border-slate-600 hover:bg-slate-800">Reset</button>
   </header>
 
-  <!-- 2. MIDDLE AREA: WORKSPACE CANVAS + RIGHT SIDEBAR -->
-  <div class="flex-1 min-h-0 flex flex-row overflow-hidden">
+  <div class="flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden">
 
-    <!-- Center-Left: Interactive Blueprint Canvas -->
-    <main class="flex-1 min-w-0 relative flex flex-col bg-[#0b1120] border-r border-slate-800">
-      <!-- Top Overlay Status Bar -->
-      <div class="shrink-0 h-8 px-3 border-b border-slate-800/80 bg-slate-900/60 flex items-center justify-between text-[11px] font-mono">
-        <div class="flex items-center gap-2">
-          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-          <span id="mode-badge" class="font-bold text-sky-300 uppercase">GEAR TRANSMISSION</span>
-          <span id="grid-hint" class="hidden md:inline text-slate-400">• Drag parts from dock onto grid</span>
+    <main class="flex-1 min-w-0 min-h-[220px] md:min-h-0 flex flex-col bg-[#0b1120]">
+      <div class="shrink-0 px-4 py-1.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-x-4 text-xs text-slate-300">
+        <div class="flex items-center gap-3 min-w-0">
+          <span id="mode-badge" class="text-sm font-semibold text-white">Gear train</span>
+          <span id="grid-hint" class="hidden md:inline text-slate-400 truncate"></span>
         </div>
         <div class="flex items-center gap-3 text-slate-400">
-          <span>1 STUD = 8mm</span>
-          <span id="hover-coords" class="text-sky-400/90 hidden sm:inline">(0, 0)</span>
+          <span>1 stud = 8 mm</span>
+          <span id="hover-coords" class="hidden sm:inline font-mono tabular-nums">(0, 0)</span>
         </div>
       </div>
 
-      <!-- Canvas Container -->
       <div id="canvas-container" class="flex-1 min-h-0 relative w-full">
-        <canvas id="simCanvas" class="block w-full h-full"></canvas>
+        <canvas id="simCanvas" tabindex="0" role="application" aria-label="Transmission canvas" aria-describedby="canvas-help" class="block w-full h-full"></canvas>
 
-        <!-- Illegal Mesh / Status Banner (ONLY FOR GEAR TRANSMISSION) -->
-        <div id="gear-warning-banner" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg border text-xs font-mono font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 max-w-[92%] truncate">
-        </div>
+        <div id="gear-warning-banner" role="status" class="hidden absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-md border text-sm font-medium max-w-[92%]"></div>
 
-        <!-- Subtle Drop-on-Preset Hint Toast -->
-        <div id="slot-hint-toast" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-1 rounded-lg bg-slate-900/90 border border-amber-500/50 text-amber-300 text-xs font-medium shadow-lg pointer-events-none">
-          Drop part directly onto a Drive or Driven slot to replace it!
-        </div>
+        <div id="slot-hint-toast" role="status" class="hidden absolute bottom-3 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-md bg-slate-900 border border-amber-400 text-amber-200 text-sm max-w-[92%] pointer-events-none"></div>
       </div>
     </main>
 
-    <!-- Right Sidebar: Compact Controls & Telemetry (No Scroll) -->
-    <aside class="w-[305px] xl:w-[330px] shrink-0 bg-slate-950/80 p-3 flex flex-col justify-between gap-2.5 overflow-hidden">
+    <aside aria-label="Controls and readout" class="w-full md:w-[320px] shrink-0 border-t md:border-t-0 md:border-l border-slate-800 bg-slate-950 px-4 py-3 flex flex-col gap-4 overflow-y-auto max-h-[36dvh] md:max-h-none">
 
-      <!-- Motor Control Card -->
-      <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-3 flex flex-col gap-2">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Input Motor</span>
-          <span id="input-rpm-badge" class="font-mono text-xs font-bold px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">+60 RPM</span>
+      <section aria-labelledby="h-motor" class="flex flex-col gap-2">
+        <div class="flex items-baseline justify-between">
+          <h2 id="h-motor" class="text-sm font-semibold text-slate-100">Input motor</h2>
+          <output id="input-rpm-badge" for="rpm-slider" class="font-mono text-sm font-semibold tabular-nums text-sky-300">+60 RPM</output>
         </div>
-        <input id="rpm-slider" type="range" min="-120" max="120" step="5" value="60" class="w-full" />
-        <div class="flex justify-between text-[10px] font-mono text-slate-500 -mt-1">
-          <span>-120 CCW</span><span>0</span><span>+120 CW</span>
+        <input id="rpm-slider" type="range" min="-120" max="120" step="5" value="60" aria-labelledby="h-motor" class="w-full" />
+        <div class="flex justify-between text-xs text-slate-400">
+          <span>-120 counterclockwise</span><span>+120 clockwise</span>
         </div>
-        <div class="grid grid-cols-2 gap-2 mt-0.5">
-          <button id="btn-play-pause" class="py-1.5 rounded-lg font-semibold text-xs bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors flex items-center justify-center gap-1.5">
-            <span id="play-pause-icon">⏸</span><span id="play-pause-text">Pause</span>
-          </button>
-          <button id="btn-reverse" class="py-1.5 rounded-lg font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-100 border border-slate-700 transition-colors">
-            ⇄ Reverse
-          </button>
-        </div>
-      </div>
-
-      <!-- Mode-Specific Parameters Card -->
-      <div id="mode-params-card" class="rounded-xl border border-slate-800 bg-slate-900/80 p-3 flex flex-col gap-2">
-        <!-- Populated dynamically -->
-      </div>
-
-      <!-- Telemetry Readout Grid -->
-      <div class="rounded-xl border border-slate-800 bg-slate-900/80 p-3 flex flex-col gap-2">
-        <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Live Telemetry</span>
         <div class="grid grid-cols-2 gap-2">
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 p-2">
-            <div class="text-[10px] uppercase text-slate-400">Speed Ratio</div>
-            <div id="readout-ratio" class="text-base font-mono font-extrabold text-sky-400">1.50 : 1</div>
-          </div>
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 p-2">
-            <div class="text-[10px] uppercase text-slate-400">Torque Mult.</div>
-            <div id="readout-torque" class="text-base font-mono font-extrabold text-emerald-400">1.50×</div>
-          </div>
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 p-2">
-            <div class="text-[10px] uppercase text-slate-400">Output RPM</div>
-            <div id="readout-rpm" class="text-base font-mono font-extrabold text-amber-400">-40.0</div>
-          </div>
-          <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 p-2">
-            <div class="text-[10px] uppercase text-slate-400">Output Dir.</div>
-            <div id="readout-dir" class="text-sm font-mono font-extrabold text-rose-400">CCW ↺</div>
-          </div>
+          <button type="button" id="btn-play-pause" class="py-1.5 rounded-md font-semibold text-sm bg-slate-100 hover:bg-white text-slate-950 flex items-center justify-center gap-1.5">
+            <span id="play-pause-icon" aria-hidden="true">⏸</span><span id="play-pause-text">Pause</span>
+          </button>
+          <button type="button" id="btn-reverse" class="py-1.5 rounded-md font-semibold text-sm text-slate-100 border border-slate-600 hover:bg-slate-800">Reverse</button>
         </div>
-        <div class="rounded-lg bg-slate-950/80 border border-slate-800/80 px-2.5 py-1.5 flex items-center justify-between">
-          <span id="readout-extra-label" class="text-[10px] uppercase text-slate-400">Active Stages</span>
-          <span id="readout-extra" class="text-xs font-mono font-bold text-slate-100">2 Gears</span>
-        </div>
-      </div>
+      </section>
 
-      <!-- Compact Engineering Note -->
-      <div class="rounded-xl border border-slate-800/80 bg-slate-900/40 px-3 py-2 text-[11px] text-slate-400 leading-snug">
-        <span class="font-bold text-sky-400">Tip:</span>
-        <span id="mode-explanation">Drag gears onto the stud grid. Ideal distance is (N₁+N₂)/16 studs.</span>
-      </div>
+      <section id="mode-params-card" aria-label="Mode settings" class="border-t border-slate-800 pt-3 flex flex-col gap-2"></section>
+
+      <section aria-labelledby="h-read" class="border-t border-slate-800 pt-3 flex flex-col gap-3">
+        <h2 id="h-read" class="text-sm font-semibold text-slate-100">Readout</h2>
+        <div>
+          <div class="text-xs text-slate-400">Speed ratio</div>
+          <div id="readout-ratio" class="text-3xl font-mono font-semibold tabular-nums text-white">1.50 : 1</div>
+        </div>
+        <dl class="flex flex-col gap-1.5 text-sm">
+          <div class="flex items-baseline justify-between"><dt class="text-slate-400">Output speed</dt><dd class="font-mono font-semibold tabular-nums text-amber-300"><span id="readout-rpm">-40.0</span> RPM</dd></div>
+          <div class="flex items-baseline justify-between"><dt class="text-slate-400">Direction</dt><dd id="readout-dir" class="font-semibold text-amber-300">Counterclockwise</dd></div>
+          <div class="flex items-baseline justify-between"><dt class="text-slate-400">Torque gain</dt><dd id="readout-torque" class="font-mono font-semibold tabular-nums text-slate-100">1.50×</dd></div>
+          <div class="flex items-baseline justify-between"><dt id="readout-extra-label" class="text-slate-400">Active gears</dt><dd id="readout-extra" class="font-mono font-semibold tabular-nums text-slate-100">2 / 2</dd></div>
+        </dl>
+      </section>
+
+      <p id="mode-explanation" class="border-t border-slate-800 pt-3 text-sm leading-snug text-slate-300"></p>
 
     </aside>
   </div>
 
-  <!-- 3. BOTTOM PARTS DOCK / TOOLBAR -->
-  <footer class="shrink-0 h-[84px] border-t border-slate-800 bg-slate-950/95 px-4 flex items-center justify-between gap-4 z-30">
-    <div class="hidden sm:flex flex-col shrink-0">
-      <span class="text-xs font-bold uppercase tracking-wider text-slate-200">Parts Dock</span>
-      <span id="dock-subtitle" class="text-[11px] text-slate-400">Drag onto grid</span>
+  <footer class="shrink-0 border-t border-slate-800 bg-slate-950 px-4 py-2 flex items-center gap-4 z-30">
+    <div class="hidden sm:block shrink-0">
+      <h2 class="text-sm font-semibold text-slate-100">Parts</h2>
+      <p id="dock-subtitle" class="text-xs text-slate-400"></p>
     </div>
-    <div id="parts-dock" class="flex-1 flex items-center justify-center gap-2.5 overflow-x-auto py-1">
-      <!-- Draggable part cards populated by JS -->
-    </div>
-    <div class="hidden md:flex items-center gap-2 text-[11px] text-slate-500 font-mono shrink-0">
-      <span>DEL: Remove selected</span>
-    </div>
+    <div id="parts-dock" role="group" aria-label="Parts" class="flex-1 flex items-center gap-2 overflow-x-auto py-1"></div>
+    <p id="canvas-help" class="hidden lg:block shrink-0 max-w-[220px] text-xs leading-snug text-slate-400">On the grid: [ and ] pick a gear, arrow keys move it, Delete removes it.</p>
   </footer>
 
+  <!-- Play CDN, pinned and loaded after the markup so it no longer blocks first paint. A build step would remove it entirely. -->
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: { extend: { fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] } } },
+    };
+  </script>
   <script>
     /**
      * LEGO® Technic Transmission Simulator
@@ -254,7 +201,8 @@
     // =========================================================================
     const state = {
       mode: 'gear', // 'gear' | 'chain' | 'worm' | 'belt'
-      isPlaying: true,
+      isPlaying: !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      slotTarget: 'driver', // which slot a tapped dock part replaces in chain and belt modes
       inputRPM: 60,
       lastTime: performance.now(),
 
@@ -296,9 +244,8 @@
       hoverSlot: null,  // 'driver' | 'driven' | null
     };
 
-    // Initialize Mode 1 with valid 16T + 24T? Wait: (16+24)/16 = 2.5 studs!
-    // On an integer stud grid, 8T+24T = 2.0 studs, 24T+40T = 4.0 studs, 8T+40T = 3.0 studs, 16T+16T = 2.0 studs!
-    // Let's default Mode 1 to 8T at (-1, 0) and 24T at (1, 0) -> distance = 2.0 studs (exact integer mesh!)
+    // Default gear pair: 8T at (-1, 0) and 24T at (1, 0). Their ideal spacing, (8+24)/16, is exactly 2 studs,
+    // so the pair meshes on the integer stud grid. 16T + 24T would need 2.5 studs and could not.
     function resetGearsDefault() {
       state.gears = [
         { id: 1, gx: -1, gy: 0, teeth: 8,  isDriver: true,  angle: 0, rpm: state.inputRPM, dir: 1, connected: true, illegal: false },
@@ -415,7 +362,7 @@
             b.illegal = true;
             state.gearWarning = {
               type: 'error',
-              msg: `Illegal Mesh: Gears overlap! (${a.teeth}T + ${b.teeth}T requires ${ideal.toFixed(2)} studs, placed at ${dist.toFixed(2)} studs)`,
+              msg: `${a.teeth}T and ${b.teeth}T gears overlap. They need ${ideal.toFixed(2)} studs between centres and are ${dist.toFixed(2)} apart.`,
             };
           } else if (Math.abs(dist - ideal) <= 0.08) {
             edges.get(a.id).push(b);
@@ -423,7 +370,7 @@
           } else if (dist < ideal + 0.35 && !state.gearWarning) {
             state.gearWarning = {
               type: 'warn',
-              msg: `Loose/Awkward Mesh: ${a.teeth}T + ${b.teeth}T requires ${ideal.toFixed(2)} studs (currently ${dist.toFixed(2)} studs)`,
+              msg: `${a.teeth}T and ${b.teeth}T gears are not quite meshed. They need ${ideal.toFixed(2)} studs between centres and are ${dist.toFixed(2)} apart.`,
             };
           }
         }
@@ -448,7 +395,7 @@
               curr.illegal = true;
               state.gearWarning = {
                 type: 'error',
-                msg: `Gear Train Locked! Conflicting rotation loop detected.`,
+                msg: 'The gear train is locked. A loop of gears is asking for conflicting rotation.',
               };
             }
           }
@@ -460,7 +407,7 @@
       if (isolated.length > 0 && !state.gearWarning) {
         state.gearWarning = {
           type: 'warn',
-          msg: `${isolated.length} gear(s) not meshed with Drive.`,
+          msg: `${isolated.length} ${isolated.length === 1 ? 'gear is' : 'gears are'} not meshed with the drive gear.`,
         };
       }
     }
@@ -468,22 +415,29 @@
     // =========================================================================
     // 6. MODE SWITCHING & BOTTOM DOCK RENDERING
     // =========================================================================
+    const TAB_ON = 'mode-tab px-3 py-1.5 rounded-md text-sm font-semibold bg-slate-100 text-slate-950';
+    const TAB_OFF = 'mode-tab px-3 py-1.5 rounded-md text-sm font-semibold text-slate-300 border border-slate-700 hover:bg-slate-800 hover:text-white';
+    const MODE_NAMES = { gear: 'Gear train', chain: 'Chain drive', worm: 'Worm drive', belt: 'Belt drive' };
+    const HEAD = 'text-sm font-semibold text-slate-100';
+    const BTN = 'flex-1 min-h-9 px-2 py-1.5 rounded-md text-sm font-semibold border border-slate-600 text-slate-100 hover:bg-slate-800 disabled:opacity-40';
+    const LABEL = 'text-sm text-slate-300';
+
     function setMode(newMode) {
       state.mode = newMode;
       state.selectedGearId = null;
       state.backDriveTest = false;
 
       modeTabs.forEach((tab) => {
-        tab.className = tab.dataset.mode === newMode
-          ? 'mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all bg-sky-500 text-slate-950'
-          : 'mode-tab px-2.5 py-1 rounded-md text-xs font-semibold transition-all text-slate-300 hover:text-white hover:bg-slate-800';
+        const on = tab.dataset.mode === newMode;
+        tab.className = on ? TAB_ON : TAB_OFF;
+        tab.setAttribute('aria-pressed', String(on));
       });
 
-      modeBadge.textContent = `${newMode.toUpperCase()} TRANSMISSION`;
+      modeBadge.textContent = MODE_NAMES[newMode];
       gridHint.textContent = newMode === 'gear'
-        ? '• Drag gears onto grid (or onto existing gears to replace)'
-        : '• Drag parts onto Drive or Driven slots to replace';
-      dockSubtitle.textContent = newMode === 'gear' ? 'Drag onto grid' : 'Drop on Drive/Driven slot';
+        ? 'Drag gears onto the grid, or onto a gear to swap it'
+        : 'Drag parts onto the Drive or Driven slot to swap them';
+      dockSubtitle.textContent = newMode === 'gear' ? 'Drag to the grid, or tap to add' : 'Drag to a slot, or tap to swap';
 
       if (newMode === 'gear') {
         solveGearTrain();
@@ -496,21 +450,35 @@
       updateExplanation();
     }
 
+    function slotPickerHTML() {
+      return `
+        <fieldset class="flex items-center gap-4 ${LABEL}">
+          <legend class="sr-only">Slot that a tapped part replaces</legend>
+          <span class="text-slate-400">Tap replaces</span>
+          ${['driver', 'driven'].map((s) => `
+            <label class="flex items-center gap-1.5">
+              <input type="radio" name="slot-target" value="${s}" ${state.slotTarget === s ? 'checked' : ''} />${s === 'driver' ? 'Drive' : 'Driven'}
+            </label>`).join('')}
+        </fieldset>`;
+    }
+
+    function wireSlotPicker() {
+      document.querySelectorAll('input[name="slot-target"]').forEach((r) => {
+        r.addEventListener('change', () => { state.slotTarget = r.value; });
+      });
+    }
+
     function renderModeParams() {
       if (state.mode === 'gear') {
         const sel = state.gears.find((g) => g.id === state.selectedGearId);
         modeParamsCard.innerHTML = `
-          <div class="flex items-center justify-between">
-            <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Selected Gear</span>
-            <span class="text-[11px] font-mono text-sky-400">${sel ? `${sel.teeth}T @ (${sel.gx},${sel.gy})` : 'None'}</span>
+          <div class="flex items-baseline justify-between">
+            <h2 class="${HEAD}">Selected gear</h2>
+            <span aria-live="polite" class="font-mono text-sm tabular-nums text-slate-300">${sel ? `${sel.teeth}T at (${sel.gx}, ${sel.gy})` : 'None'}</span>
           </div>
           <div class="flex gap-2">
-            <button id="btn-set-driver" ${!sel || sel.isDriver ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-semibold border border-slate-700 bg-slate-800 hover:bg-slate-700 disabled:opacity-40 text-slate-200">
-              Set as Drive
-            </button>
-            <button id="btn-del-gear" ${!sel || sel.isDriver ? 'disabled' : ''} class="flex-1 py-1.5 rounded-lg text-xs font-semibold border border-rose-500/40 bg-rose-500/15 hover:bg-rose-500/25 disabled:opacity-40 text-rose-300">
-              🗑 Remove
-            </button>
+            <button type="button" id="btn-set-driver" ${!sel || sel.isDriver ? 'disabled' : ''} class="${BTN}">Make drive gear</button>
+            <button type="button" id="btn-del-gear" ${!sel || sel.isDriver ? 'disabled' : ''} class="${BTN} !border-rose-400 !text-rose-200">Remove</button>
           </div>
         `;
         document.getElementById('btn-set-driver')?.addEventListener('click', () => {
@@ -522,16 +490,13 @@
         document.getElementById('btn-del-gear')?.addEventListener('click', deleteSelectedGear);
       } else if (state.mode === 'chain') {
         modeParamsCard.innerHTML = `
-          <div class="flex justify-between text-[11px] font-semibold">
-            <span class="text-slate-300 uppercase">Axle Spacing</span>
-            <span id="chain-spacing-val" class="font-mono text-sky-400">${state.chainSpacingStuds} studs</span>
-          </div>
+          <div class="flex justify-between"><label for="chain-spacing-slider" class="${HEAD}">Axle spacing</label>
+            <span id="chain-spacing-val" class="font-mono text-sm tabular-nums text-slate-100">${state.chainSpacingStuds} studs</span></div>
           <input id="chain-spacing-slider" type="range" min="3" max="8" step="1" value="${state.chainSpacingStuds}" class="w-full" />
-          <div class="flex justify-between text-[11px] font-semibold mt-1">
-            <span class="text-slate-300 uppercase">Chain Slack</span>
-            <span id="chain-slack-val" class="font-mono text-amber-400">${Math.round(state.chainSlack * 100)}%</span>
-          </div>
+          <div class="flex justify-between"><label for="chain-slack-slider" class="${HEAD}">Chain slack</label>
+            <span id="chain-slack-val" class="font-mono text-sm tabular-nums text-slate-100">${Math.round(state.chainSlack * 100)}%</span></div>
           <input id="chain-slack-slider" type="range" min="0" max="1" step="0.05" value="${state.chainSlack}" class="w-full" />
+          ${slotPickerHTML()}
         `;
         document.getElementById('chain-spacing-slider').addEventListener('input', (e) => {
           state.chainSpacingStuds = parseInt(e.target.value, 10);
@@ -541,15 +506,16 @@
           state.chainSlack = parseFloat(e.target.value);
           document.getElementById('chain-slack-val').textContent = `${Math.round(state.chainSlack * 100)}%`;
         });
+        wireSlotPicker();
       } else if (state.mode === 'worm') {
         modeParamsCard.innerHTML = `
-          <span class="text-[11px] font-bold uppercase tracking-wider text-slate-300">Worm Gear Lock Test</span>
-          <button id="btn-backdrive" class="w-full py-2 rounded-lg font-semibold text-xs transition-all border ${
+          <h2 class="${HEAD}">Self-lock test</h2>
+          <button type="button" id="btn-backdrive" aria-pressed="${state.backDriveTest}" class="w-full min-h-9 px-2 py-2 rounded-md text-sm font-semibold border ${
             state.backDriveTest
-              ? 'bg-rose-500/20 border-rose-500 text-rose-300'
-              : 'bg-slate-800 hover:bg-slate-700 border-slate-700 text-slate-200'
+              ? 'border-rose-400 bg-rose-950 text-rose-100'
+              : 'border-slate-600 text-slate-100 hover:bg-slate-800'
           }">
-            ${state.backDriveTest ? '🔒 Self-Locked! (Cannot Back-Drive)' : '🔒 Test Back-Driving (Push Output)'}
+            ${state.backDriveTest ? 'Self-locked: the output cannot turn the worm' : 'Push the output to test the lock'}
           </button>
         `;
         document.getElementById('btn-backdrive').addEventListener('click', () => {
@@ -558,19 +524,18 @@
         });
       } else if (state.mode === 'belt') {
         modeParamsCard.innerHTML = `
-          <div class="flex justify-between items-center text-[11px] font-semibold">
-            <span class="text-slate-300 uppercase">Rubber Band</span>
-            <div class="flex gap-1.5">
+          <div class="flex justify-between items-center">
+            <h2 class="${HEAD}">Rubber band</h2>
+            <div class="flex gap-2">
               ${Object.entries(BELT_COLORS).map(([k, v]) => `
-                <button data-belt-color="${k}" class="belt-color-btn w-5 h-5 rounded-full border-2 ${state.beltColor === k ? 'border-white scale-110' : 'border-slate-700 opacity-70'}" style="background:${v.stroke}" title="${v.name}"></button>
+                <button type="button" data-belt-color="${k}" aria-label="${v.name} rubber band" aria-pressed="${state.beltColor === k}" class="belt-color-btn w-7 h-7 min-h-0 rounded-full border-2 ${state.beltColor === k ? 'border-white' : 'border-slate-600'}" style="background:${v.stroke}"></button>
               `).join('')}
             </div>
           </div>
-          <div class="flex justify-between text-[11px] font-semibold mt-1">
-            <span class="text-slate-300 uppercase">Output Load (Slip)</span>
-            <span id="belt-load-val" class="font-mono text-rose-400">${Math.round(state.beltLoad * 100)}%</span>
-          </div>
+          <div class="flex justify-between"><label for="belt-load-slider" class="${HEAD}">Load on output</label>
+            <span id="belt-load-val" class="font-mono text-sm tabular-nums text-slate-100">${Math.round(state.beltLoad * 100)}%</span></div>
           <input id="belt-load-slider" type="range" min="0" max="1" step="0.05" value="${state.beltLoad}" class="w-full" />
+          ${slotPickerHTML()}
         `;
         document.querySelectorAll('.belt-color-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
@@ -582,6 +547,48 @@
           state.beltLoad = parseFloat(e.target.value);
           document.getElementById('belt-load-val').textContent = `${Math.round(state.beltLoad * 100)}%`;
         });
+        wireSlotPicker();
+      }
+    }
+
+    function freeCell() {
+      for (let r = 0; r < 8; r++) {
+        for (let dy = -r; dy <= r; dy++) {
+          for (let dx = -r; dx <= r; dx++) {
+            if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
+            if (!state.gears.some((g) => g.gx === dx && g.gy === dy)) return { gx: dx, gy: dy };
+          }
+        }
+      }
+      return { gx: 0, gy: 0 };
+    }
+
+    // Tap or keyboard path for the dock, so parts can be placed without dragging.
+    function placePart(part) {
+      if (state.mode === 'gear') {
+        const sel = state.gears.find((g) => g.id === state.selectedGearId);
+        if (sel) {
+          sel.teeth = part.teeth;
+        } else {
+          const spot = freeCell();
+          const gear = {
+            id: state.nextGearId++, gx: spot.gx, gy: spot.gy, teeth: part.teeth,
+            isDriver: state.gears.length === 0, angle: 0, rpm: 0, dir: 1, connected: false, illegal: false,
+          };
+          state.gears.push(gear);
+          state.selectedGearId = gear.id;
+        }
+        solveGearTrain();
+        renderModeParams();
+      } else if (state.mode === 'chain') {
+        if (state.slotTarget === 'driver') state.chainDriverTeeth = part.teeth;
+        else state.chainDrivenTeeth = part.teeth;
+      } else if (state.mode === 'worm') {
+        if (part.type === 'gear') state.wormDrivenTeeth = part.teeth;
+        else showSlotHint('The worm is the fixed drive. Pick a spur gear to swap the driven gear.');
+      } else if (state.mode === 'belt') {
+        if (state.slotTarget === 'driver') state.beltDriver = part.id;
+        else state.beltDriven = part.id;
       }
     }
 
@@ -593,20 +600,21 @@
       else if (state.mode === 'belt') parts = BELT_PARTS;
 
       partsDock.innerHTML = parts.map((p, idx) => `
-        <div draggable="true" data-part-idx="${idx}" class="part-card flex items-center gap-2.5 px-3 py-1.5 rounded-xl bg-slate-900 border border-slate-700/80 hover:border-sky-400/70 hover:bg-slate-800/90 shrink-0">
-          <div class="w-8 h-8 rounded-lg bg-slate-950 border border-slate-800 flex items-center justify-center shrink-0">
-            ${getMiniPartSVG(p)}
-          </div>
-          <div class="leading-tight">
-            <div class="text-xs font-bold text-slate-100">${p.label}</div>
-            <div class="text-[10px] font-mono text-slate-400">${p.sub}</div>
-          </div>
+        <div draggable="true" data-part-idx="${idx}" class="part-card shrink-0 rounded-md bg-slate-900 border border-slate-600 hover:border-slate-300">
+          <button type="button" class="flex items-center gap-2 px-3 py-1.5 text-left">
+            <span aria-hidden="true" class="w-8 h-8 flex items-center justify-center shrink-0">${getMiniPartSVG(p)}</span>
+            <span class="leading-tight">
+              <span class="block text-sm font-semibold text-slate-100">${p.label}</span>
+              <span class="block text-xs text-slate-400">${p.sub}</span>
+            </span>
+          </button>
         </div>
       `).join('');
 
       document.querySelectorAll('.part-card').forEach((card) => {
+        const idx = parseInt(card.dataset.partIdx, 10);
+        card.querySelector('button').addEventListener('click', () => placePart(parts[idx]));
         card.addEventListener('dragstart', (e) => {
-          const idx = parseInt(card.dataset.partIdx, 10);
           state.dragSource = { from: 'dock', part: parts[idx] };
           e.dataTransfer.effectAllowed = 'copy';
           e.dataTransfer.setData('text/plain', JSON.stringify(parts[idx]));
@@ -619,23 +627,21 @@
       });
     }
 
+    // Thumbnail circles are drawn to scale (4.4 px per stud), so the dock shows relative part size.
     function getMiniPartSVG(p) {
       if (p.type === 'worm') {
-        return `<svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7l3 10M12 7l3 10M17 7l2 6"/></svg>`;
+        return `<svg class="w-6 h-6 text-slate-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 7l3 10M12 7l3 10M17 7l2 6"/></svg>`;
       }
-      if (p.type === 'pulley') {
-        const r = p.id === 'bush' ? 5 : p.id === 'wheel' ? 8 : 10;
-        return `<svg class="w-5 h-5 text-amber-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="${r}"/><path d="M12 9v6M9 12h6"/></svg>`;
-      }
-      return `<svg class="w-5 h-5 text-sky-400" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7" stroke-dasharray="3 2"/><circle cx="12" cy="12" r="2.5"/></svg>`;
+      const r = (p.radiusStuds * 4.4).toFixed(1);
+      return `<svg class="w-6 h-6 text-slate-200" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="${r}"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>`;
     }
 
     function updateExplanation() {
       const notes = {
-        gear: 'Drag gears onto the stud grid. Ideal distance is (N₁+N₂)/16 studs (e.g. 8T+24T = 2 studs).',
-        chain: 'Drop sprockets onto Drive or Driven slots. Chain drives rotate in the same direction.',
-        worm: '1-Start Worm meshes at the spur top, advances 1 tooth per rev (1:N), and self-locks.',
-        belt: 'Drop Bush or Pulleys onto Drive or Driven slots. High load causes rubber band slip.',
+        gear: 'Two gears mesh when their centres are (N₁+N₂)/16 studs apart. An 8T and a 24T sit 2 studs apart.',
+        chain: 'A chain turns both sprockets the same way. Drag the slack slider to see the chain sag on its loose side.',
+        worm: 'A single-start worm moves the spur gear one tooth per turn, so the ratio is 1:N. Pushing on the output cannot turn the worm back.',
+        belt: 'A rubber band turns both pulleys the same way. Raise the load and the band starts to slip.',
       };
       modeExplanation.textContent = notes[state.mode];
     }
@@ -702,7 +708,8 @@
       return null;
     }
 
-    function showSlotHint() {
+    function showSlotHint(msg = 'Drop the part on a Drive or Driven slot to swap it.') {
+      slotHintToast.textContent = msg;
       slotHintToast.classList.remove('hidden');
       clearTimeout(showSlotHint._t);
       showSlotHint._t = setTimeout(() => slotHintToast.classList.add('hidden'), 2000);
@@ -851,6 +858,33 @@
       }
     });
 
+    // Keyboard path for the grid: [ and ] pick a gear, arrows move it one stud, Escape deselects.
+    canvas.addEventListener('keydown', (e) => {
+      if (state.mode !== 'gear' || state.gears.length === 0) return;
+      const i = state.gears.findIndex((g) => g.id === state.selectedGearId);
+      const sel = state.gears[i];
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+
+      if (e.key === ']' || e.key === '[') {
+        const n = state.gears.length;
+        const base = i < 0 ? (e.key === ']' ? -1 : 0) : i;
+        state.selectedGearId = state.gears[(base + (e.key === ']' ? 1 : -1) + n) % n].id;
+      } else if (e.key === 'Escape') {
+        state.selectedGearId = null;
+      } else if (step && sel) {
+        const gx = sel.gx + step[0];
+        const gy = sel.gy + step[1];
+        if (state.gears.some((g) => g.id !== sel.id && g.gx === gx && g.gy === gy)) return;
+        sel.gx = gx;
+        sel.gy = gy;
+      } else {
+        return;
+      }
+      e.preventDefault();
+      solveGearTrain();
+      renderModeParams();
+    });
+
     // =========================================================================
     // 8. TELEMETRY & UI UPDATES
     // =========================================================================
@@ -870,19 +904,19 @@
         outputRPM = driven ? driven.rpm : 0;
         ratio = Math.abs(outputRPM) > 0.01 ? Math.abs(state.inputRPM / outputRPM) : 0;
         torqueMult = ratio;
-        extraLabel = 'Active Gears';
+        extraLabel = 'Active gears';
         extraValue = `${state.gears.filter((g) => g.connected).length} / ${state.gears.length}`;
       } else if (state.mode === 'chain') {
         ratio = state.chainDrivenTeeth / state.chainDriverTeeth;
         outputRPM = state.inputRPM / ratio;
         torqueMult = ratio;
-        extraLabel = 'Axle Spacing';
+        extraLabel = 'Axle spacing';
         extraValue = `${state.chainSpacingStuds} studs`;
       } else if (state.mode === 'worm') {
         ratio = state.wormDrivenTeeth;
         outputRPM = state.inputRPM / ratio;
         torqueMult = ratio;
-        extraLabel = 'Axis Offset';
+        extraLabel = 'Axis offset';
         extraValue = '90°';
       } else if (state.mode === 'belt') {
         const pIn = BELT_PARTS.find((p) => p.id === state.beltDriver);
@@ -895,9 +929,9 @@
         extraValue = `${Math.round(slipPct * 100)}%`;
       }
 
-      if (state.mode === 'worm' && state.backDriveTest) dirText = 'SELF-LOCKED';
-      else if (Math.abs(outputRPM) < 0.05) dirText = 'STOPPED';
-      else dirText = outputRPM > 0 ? 'CW ↻' : 'CCW ↺';
+      if (state.mode === 'worm' && state.backDriveTest) dirText = 'Self-locked';
+      else if (Math.abs(outputRPM) < 0.05) dirText = 'Stopped';
+      else dirText = outputRPM > 0 ? 'Clockwise' : 'Counterclockwise';
 
       return { ratio, outputRPM, torqueMult, dirText, extraLabel, extraValue, slipPct };
     }
@@ -907,21 +941,18 @@
       readoutTorque.textContent = `${tel.torqueMult.toFixed(2)}×`;
       readoutRpm.textContent = tel.outputRPM.toFixed(1);
       readoutDir.textContent = tel.dirText;
-      readoutDir.className = `text-sm font-mono font-extrabold ${
-        tel.dirText === 'SELF-LOCKED' ? 'text-rose-500' : tel.outputRPM >= 0 ? 'text-sky-400' : 'text-amber-400'
-      }`;
+      readoutDir.className = `font-semibold ${tel.dirText === 'Self-locked' ? 'text-rose-300' : 'text-amber-300'}`;
       readoutExtraLabel.textContent = tel.extraLabel;
       readoutExtra.textContent = tel.extraValue;
 
-      // Gear warning banner (ONLY FOR GEAR TRANSMISSION)
+      // Banner text and class only change when the message does, so screen readers are not re-announced every frame.
       if (state.mode === 'gear' && state.gearWarning) {
-        gearWarningBanner.classList.remove('hidden');
-        if (state.gearWarning.type === 'error') {
-          gearWarningBanner.className = 'absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg border text-xs font-mono font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 max-w-[92%] truncate bg-rose-950/90 border-rose-500 text-rose-200';
-        } else {
-          gearWarningBanner.className = 'absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3.5 py-1.5 rounded-lg border text-xs font-mono font-semibold shadow-lg backdrop-blur-md flex items-center gap-2 max-w-[92%] truncate bg-amber-950/90 border-amber-500 text-amber-200';
-        }
-        gearWarningBanner.textContent = `⚠ ${state.gearWarning.msg}`;
+        const isError = state.gearWarning.type === 'error';
+        const text = `${isError ? 'Error' : 'Warning'}: ${state.gearWarning.msg}`;
+        const cls = 'absolute top-3 left-1/2 -translate-x-1/2 z-20 px-3 py-2 rounded-md border text-sm font-medium max-w-[92%] '
+          + (isError ? 'bg-rose-950 border-rose-400 text-rose-100' : 'bg-amber-950 border-amber-400 text-amber-100');
+        if (gearWarningBanner.textContent !== text) gearWarningBanner.textContent = text;
+        if (gearWarningBanner.className !== cls) gearWarningBanner.className = cls;
       } else {
         gearWarningBanner.classList.add('hidden');
       }
@@ -1254,8 +1285,6 @@
       ctx.save();
       ctx.strokeStyle = beltStyle.stroke;
       ctx.lineWidth = 5;
-      ctx.shadowColor = beltStyle.glow;
-      ctx.shadowBlur = 10;
       ctx.beginPath();
       ctx.moveTo(t1x, t1y);
       ctx.lineTo(t2x, t2y);
@@ -1347,10 +1376,13 @@
       inputRpmBadge.textContent = `${state.inputRPM > 0 ? '+' : ''}${state.inputRPM} RPM`;
       if (state.mode === 'gear') solveGearTrain();
     });
-    btnPlayPause.addEventListener('click', () => {
-      state.isPlaying = !state.isPlaying;
+    function syncPlayButton() {
       playPauseIcon.textContent = state.isPlaying ? '⏸' : '▶';
       playPauseText.textContent = state.isPlaying ? 'Pause' : 'Play';
+    }
+    btnPlayPause.addEventListener('click', () => {
+      state.isPlaying = !state.isPlaying;
+      syncPlayButton();
     });
     btnReverse.addEventListener('click', () => {
       state.inputRPM = -state.inputRPM;
@@ -1365,6 +1397,7 @@
 
     resetGearsDefault();
     setMode('gear');
+    syncPlayButton();
     requestAnimationFrame(animate);
   </script>
 </body>
