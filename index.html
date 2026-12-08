@@ -44,8 +44,29 @@
       border: 2px solid #0f172a;
       margin-top: -7px;
     }
-    .part-card { cursor: grab; transition: border-color 0.12s ease, background-color 0.12s ease; }
+    .part-card { cursor: grab; transition: border-color 0.12s ease, background-color 0.12s ease; touch-action: none; }
     .part-card:active { cursor: grabbing; }
+    #simCanvas { touch-action: none; -webkit-user-select: none; user-select: none; }
+    #parts-dock { touch-action: pan-x; }
+    input[type="range"] { touch-action: pan-x; }
+    @media (min-width: 768px) {
+      aside { font-size: clamp(0.9rem, 0.95vw, 1rem); }
+    }
+    @media (max-width: 767px) {
+      header h1 { font-size: clamp(1rem, 3.5vw, 1.2rem); }
+      aside { max-height: 42dvh; padding-bottom: max(0.75rem, env(safe-area-inset-bottom)); }
+      #parts-dock { min-height: 64px; }
+      .part-card button { min-height: 56px; }
+    }
+    .mode-tab, #btn-reset, #btn-play-pause, #btn-reverse { min-height: 40px; }
+    input[type="range"]::-webkit-slider-runnable-track { height: 8px; }
+    aside .text-xs, footer .text-xs { font-size: clamp(0.78rem, 0.85vw, 0.9rem); }
+    aside .text-sm, header .text-sm, footer .text-sm { font-size: clamp(0.9rem, 1vw, 1rem); }
+    #readout-ratio { font-size: clamp(1.65rem, 2.4vw, 2rem); }
+    @media (max-width: 767px) {
+      aside .text-xs, footer .text-xs { font-size: 0.82rem; }
+      aside .text-sm, header .text-sm, footer .text-sm { font-size: 0.94rem; }
+    }
     @media (pointer: coarse) {
       button { min-height: 44px; }
       input[type="range"] { min-height: 44px; }
@@ -226,6 +247,7 @@
 
       // Mode 3: Worm (Preset slots)
       wormDrivenTeeth: 24,
+      wormShaftSpacingStuds: 2,
       backDriveTest: false,
       wormDriverAngle: 0,
       wormDrivenAngle: 0,
@@ -233,6 +255,7 @@
       // Mode 4: Belt (Preset slots)
       beltDriver: 'wheel',
       beltDriven: 'large',
+      beltSpacingStuds: 4,
       beltColor: 'yellow',
       beltLoad: 0.2,
       beltDriverAngle: 0,
@@ -242,6 +265,9 @@
       dragSource: null, // { from: 'dock'|'canvas', part: {...}, gearId?: number }
       hoverGrid: null,  // { gx, gy }
       hoverSlot: null,  // 'driver' | 'driven' | null
+      pointerDockDrag: false,
+      pointerDockPart: null,
+      pointerStart: null,
     };
 
     // Default gear pair: 8T at (-1, 0) and 24T at (1, 0). Their ideal spacing, (8+24)/16, is exactly 2 studs,
@@ -305,7 +331,7 @@
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      studPx = Math.max(28, Math.min(48, Math.min(width / 15, height / 9.5)));
+      studPx = Math.max(18, Math.min(48, Math.min(width / 15, height / 9.5)));
     }
     window.addEventListener('resize', resizeCanvas);
     resizeCanvas();
@@ -367,10 +393,10 @@
           } else if (Math.abs(dist - ideal) <= 0.08) {
             edges.get(a.id).push(b);
             edges.get(b.id).push(a);
-          } else if (dist < ideal + 0.35 && !state.gearWarning) {
+          } else if (!state.gearWarning) {
             state.gearWarning = {
               type: 'warn',
-              msg: `${a.teeth}T and ${b.teeth}T gears are not quite meshed. They need ${ideal.toFixed(2)} studs between centres and are ${dist.toFixed(2)} apart.`,
+              msg: `${a.teeth}T and ${b.teeth}T gears are too far apart to mesh. Ideal centre distance is ${ideal.toFixed(2)} studs; current distance is ${dist.toFixed(2)} studs.`,
             };
           }
         }
@@ -480,6 +506,12 @@
             <button type="button" id="btn-set-driver" ${!sel || sel.isDriver ? 'disabled' : ''} class="${BTN}">Make drive gear</button>
             <button type="button" id="btn-del-gear" ${!sel || sel.isDriver ? 'disabled' : ''} class="${BTN} !border-rose-400 !text-rose-200">Remove</button>
           </div>
+          <div class="flex justify-between items-center">
+            <label for="gear-spacing-slider" class="${HEAD}">Selected axle spacing</label>
+            <span id="gear-spacing-val" class="font-mono text-sm tabular-nums text-slate-100"></span>
+          </div>
+          <input id="gear-spacing-slider" type="range" min="1" max="8" step="1" value="2" class="w-full" ${!sel || sel.isDriver ? 'disabled' : ''} />
+          <p class="text-xs text-slate-400">Moves the selected gear horizontally from the drive axle. Gear tooth count determines the ideal meshing distance.</p>
         `;
         document.getElementById('btn-set-driver')?.addEventListener('click', () => {
           if (!sel) return;
@@ -488,11 +520,28 @@
           renderModeParams();
         });
         document.getElementById('btn-del-gear')?.addEventListener('click', deleteSelectedGear);
+        const spacingSlider = document.getElementById('gear-spacing-slider');
+        const driver = state.gears.find((g) => g.isDriver) || state.gears[0];
+        const pairDist = sel && driver && !sel.isDriver ? Math.round(Math.hypot(sel.gx - driver.gx, sel.gy - driver.gy)) : 2;
+        spacingSlider.value = Math.max(1, Math.min(8, pairDist));
+        document.getElementById('gear-spacing-val').textContent = `${spacingSlider.value} studs`;
+        spacingSlider.addEventListener('input', (e) => {
+          if (!sel || !driver || sel.isDriver) return;
+          const spacing = Number(e.target.value);
+          const gx = driver.gx + (sel.gx >= driver.gx ? spacing : -spacing);
+          const occupied = state.gears.some((g) => g.id !== sel.id && g.gx === gx && g.gy === driver.gy);
+          if (occupied) return;
+          sel.gx = gx;
+          sel.gy = driver.gy;
+          document.getElementById('gear-spacing-val').textContent = `${spacing} studs`;
+          solveGearTrain();
+        });
       } else if (state.mode === 'chain') {
         modeParamsCard.innerHTML = `
           <div class="flex justify-between"><label for="chain-spacing-slider" class="${HEAD}">Axle spacing</label>
             <span id="chain-spacing-val" class="font-mono text-sm tabular-nums text-slate-100">${state.chainSpacingStuds} studs</span></div>
           <input id="chain-spacing-slider" type="range" min="3" max="8" step="1" value="${state.chainSpacingStuds}" class="w-full" />
+          <p class="text-xs text-slate-400">Spacing changes the chain run length. The slack control shows the loose span.</p>
           <div class="flex justify-between"><label for="chain-slack-slider" class="${HEAD}">Chain slack</label>
             <span id="chain-slack-val" class="font-mono text-sm tabular-nums text-slate-100">${Math.round(state.chainSlack * 100)}%</span></div>
           <input id="chain-slack-slider" type="range" min="0" max="1" step="0.05" value="${state.chainSlack}" class="w-full" />
@@ -509,6 +558,10 @@
         wireSlotPicker();
       } else if (state.mode === 'worm') {
         modeParamsCard.innerHTML = `
+          <div class="flex justify-between"><label for="worm-spacing-slider" class="${HEAD}">Shaft centre spacing</label>
+            <span id="worm-spacing-val" class="font-mono text-sm tabular-nums text-slate-100">${state.wormShaftSpacingStuds} studs</span></div>
+          <input id="worm-spacing-slider" type="range" min="1" max="4" step="1" value="${state.wormShaftSpacingStuds}" class="w-full" />
+          <p id="worm-spacing-note" class="text-xs text-slate-400"></p>
           <h2 class="${HEAD}">Self-lock test</h2>
           <button type="button" id="btn-backdrive" aria-pressed="${state.backDriveTest}" class="w-full min-h-9 px-2 py-2 rounded-md text-sm font-semibold border ${
             state.backDriveTest
@@ -518,6 +571,19 @@
             ${state.backDriveTest ? 'Self-locked: the output cannot turn the worm' : 'Push the output to test the lock'}
           </button>
         `;
+        const wormSpacingSlider = document.getElementById('worm-spacing-slider');
+        const updateWormSpacingNote = () => {
+          const required = Math.round((state.wormDrivenTeeth / 16) + 0.1 + 0.42);
+          document.getElementById('worm-spacing-note').textContent = state.wormShaftSpacingStuds === required
+            ? 'Good nominal engagement for this spur gear.'
+            : `Nominal engagement is about ${required} stud${required === 1 ? '' : 's'}. Current spacing may cause poor contact or separation.`;
+        };
+        updateWormSpacingNote();
+        wormSpacingSlider.addEventListener('input', (e) => {
+          state.wormShaftSpacingStuds = Number(e.target.value);
+          document.getElementById('worm-spacing-val').textContent = `${state.wormShaftSpacingStuds} studs`;
+          updateWormSpacingNote();
+        });
         document.getElementById('btn-backdrive').addEventListener('click', () => {
           state.backDriveTest = !state.backDriveTest;
           renderModeParams();
@@ -532,6 +598,9 @@
               `).join('')}
             </div>
           </div>
+          <div class="flex justify-between"><label for="belt-spacing-slider" class="${HEAD}">Axle spacing</label>
+            <span id="belt-spacing-val" class="font-mono text-sm tabular-nums text-slate-100">${state.beltSpacingStuds} studs</span></div>
+          <input id="belt-spacing-slider" type="range" min="2" max="8" step="2" value="${state.beltSpacingStuds}" class="w-full" />
           <div class="flex justify-between"><label for="belt-load-slider" class="${HEAD}">Load on output</label>
             <span id="belt-load-val" class="font-mono text-sm tabular-nums text-slate-100">${Math.round(state.beltLoad * 100)}%</span></div>
           <input id="belt-load-slider" type="range" min="0" max="1" step="0.05" value="${state.beltLoad}" class="w-full" />
@@ -542,6 +611,10 @@
             state.beltColor = btn.dataset.beltColor;
             renderModeParams();
           });
+        });
+        document.getElementById('belt-spacing-slider').addEventListener('input', (e) => {
+          state.beltSpacingStuds = Number(e.target.value);
+          document.getElementById('belt-spacing-val').textContent = `${state.beltSpacingStuds} studs`;
         });
         document.getElementById('belt-load-slider').addEventListener('input', (e) => {
           state.beltLoad = parseFloat(e.target.value);
@@ -584,8 +657,10 @@
         if (state.slotTarget === 'driver') state.chainDriverTeeth = part.teeth;
         else state.chainDrivenTeeth = part.teeth;
       } else if (state.mode === 'worm') {
-        if (part.type === 'gear') state.wormDrivenTeeth = part.teeth;
-        else showSlotHint('The worm is the fixed drive. Pick a spur gear to swap the driven gear.');
+        if (part.type === 'gear') {
+          state.wormDrivenTeeth = part.teeth;
+          renderModeParams();
+        } else showSlotHint('The worm is the fixed drive. Pick a spur gear to swap the driven gear.');
       } else if (state.mode === 'belt') {
         if (state.slotTarget === 'driver') state.beltDriver = part.id;
         else state.beltDriven = part.id;
@@ -624,6 +699,13 @@
           state.hoverGrid = null;
           state.hoverSlot = null;
         });
+        card.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'mouse') return; // native desktop drag remains available
+          state.dragSource = { from: 'dock', part: parts[idx] };
+          state.pointerDockDrag = true;
+          state.pointerDockPart = parts[idx];
+          state.pointerStart = { x: e.clientX, y: e.clientY };
+        });
       });
     }
 
@@ -650,21 +732,16 @@
     // 7. CANVAS DRAG & DROP + POINTER INTERACTIONS
     // =========================================================================
     function getWormMeshingGeometry() {
-      // Spur gear pitch radius in studs (8T=0.5, 16T=1.0, 24T=1.5, 40T=2.5) + tooth tip extension
+      // Both shaft/axle centres are snapped to integer stud coordinates.
+      // The worm runs on the horizontal shaft; the spur gear axle is perpendicular.
       const spurPitchStuds = state.wormDrivenTeeth / 16;
-      const spurOuterStuds = spurPitchStuds + 0.1;
-      // Worm half-thickness in studs so its helical threads interlock with spur teeth
       const wormHalfHeightStuds = 0.42;
-      const meshOverlapStuds = 0.08;
-      const drivenX = 0;
-      const drivenY = spurPitchStuds > 1.5 ? 0.6 : 0.75;
-      const driverX = 0;
-      const driverY = drivenY - (spurOuterStuds + wormHalfHeightStuds - meshOverlapStuds);
-      const contactY = drivenY - spurOuterStuds + meshOverlapStuds * 0.5;
-
+      const drivenY = state.wormShaftSpacingStuds;
+      const driverY = 0;
+      const contactY = drivenY - (spurPitchStuds + 0.1) * 0.92;
       return {
-        driver: { x: driverX, y: driverY, rStuds: wormHalfHeightStuds },
-        driven: { x: drivenX, y: drivenY, rStuds: spurPitchStuds },
+        driver: { x: 0, y: driverY, rStuds: wormHalfHeightStuds },
+        driven: { x: 0, y: drivenY, rStuds: spurPitchStuds },
         contact: { x: 0, y: contactY },
       };
     }
@@ -688,8 +765,8 @@
         const pIn = BELT_PARTS.find((p) => p.id === state.beltDriver);
         const pOut = BELT_PARTS.find((p) => p.id === state.beltDriven);
         return {
-          driver: { gx: -2, gy: 0, rStuds: pIn.radiusStuds },
-          driven: { gx: 2, gy: 0, rStuds: pOut.radiusStuds },
+          driver: { gx: -state.beltSpacingStuds / 2, gy: 0, rStuds: pIn.radiusStuds },
+          driven: { gx: state.beltSpacingStuds / 2, gy: 0, rStuds: pOut.radiusStuds },
         };
       }
       return null;
@@ -796,7 +873,9 @@
     // Canvas pointer drag for repositioning gears in Mode 1
     let draggingCanvasGear = null;
     canvas.addEventListener('pointerdown', (e) => {
-      if (state.mode !== 'gear') return;
+      if (state.mode !== 'gear' || state.pointerDockDrag) return;
+      canvas.setPointerCapture?.(e.pointerId);
+      e.preventDefault();
       const rect = canvas.getBoundingClientRect();
       const px = e.clientX - rect.left;
       const py = e.clientY - rect.top;
@@ -825,6 +904,11 @@
       const g = pxToGrid(px, py);
       hoverCoordsEl.textContent = `(${g.gx}, ${g.gy})`;
 
+      if (state.pointerDockDrag) {
+        state.hoverGrid = g;
+        state.hoverSlot = state.mode === 'gear' ? null : detectSlotAtPx(px, py);
+      }
+
       if (draggingCanvasGear && state.mode === 'gear') {
         const occupied = state.gears.some((item) => item.id !== draggingCanvasGear.id && item.gx === g.gx && item.gy === g.gy);
         if (!occupied && (draggingCanvasGear.gx !== g.gx || draggingCanvasGear.gy !== g.gy)) {
@@ -836,8 +920,53 @@
       }
     });
 
-    window.addEventListener('pointerup', () => {
+    window.addEventListener('pointerup', (e) => {
       draggingCanvasGear = null;
+      if (state.pointerDockDrag && state.pointerDockPart) {
+        const target = document.elementFromPoint(e.clientX, e.clientY);
+        const onCanvas = target && (target === canvas || canvas.contains(target));
+        if (onCanvas) {
+          const rect = canvas.getBoundingClientRect();
+          const px = e.clientX - rect.left, py = e.clientY - rect.top;
+          const g = pxToGrid(px, py);
+          const part = state.pointerDockPart;
+          if (state.mode === 'gear') {
+            const existing = state.gears.find((item) => item.gx === g.gx && item.gy === g.gy);
+            if (existing) {
+              existing.teeth = part.teeth;
+              state.selectedGearId = existing.id;
+            } else {
+              const newGear = { id: state.nextGearId++, gx: g.gx, gy: g.gy, teeth: part.teeth,
+                isDriver: state.gears.length === 0, angle: 0, rpm: 0, dir: 1, connected: false, illegal: false };
+              state.gears.push(newGear);
+              state.selectedGearId = newGear.id;
+            }
+            solveGearTrain();
+            renderModeParams();
+          } else {
+            const slot = detectSlotAtPx(px, py);
+            if (slot === 'driver' || slot === 'driven') {
+              if (state.mode === 'chain') {
+                if (slot === 'driver') state.chainDriverTeeth = part.teeth;
+                else state.chainDrivenTeeth = part.teeth;
+              } else if (state.mode === 'worm' && slot === 'driven' && part.type === 'gear') {
+                state.wormDrivenTeeth = part.teeth;
+                renderModeParams();
+              } else if (state.mode === 'belt') {
+                if (slot === 'driver') state.beltDriver = part.id;
+                else state.beltDriven = part.id;
+                renderModeParams();
+              }
+            } else showSlotHint();
+          }
+        }
+      }
+      state.pointerDockDrag = false;
+      state.pointerDockPart = null;
+      state.pointerStart = null;
+      state.dragSource = null;
+      state.hoverGrid = null;
+      state.hoverSlot = null;
     });
 
     function deleteSelectedGear() {
@@ -916,8 +1045,8 @@
         ratio = state.wormDrivenTeeth;
         outputRPM = state.inputRPM / ratio;
         torqueMult = ratio;
-        extraLabel = 'Axis offset';
-        extraValue = '90°';
+        extraLabel = 'Shaft spacing';
+        extraValue = `${state.wormShaftSpacingStuds} studs · 90°`;
       } else if (state.mode === 'belt') {
         const pIn = BELT_PARTS.find((p) => p.id === state.beltDriver);
         const pOut = BELT_PARTS.find((p) => p.id === state.beltDriven);
@@ -925,8 +1054,8 @@
         slipPct = Math.max(0, Math.min(0.85, (state.beltLoad - 0.15) * 0.9));
         outputRPM = (state.inputRPM / ratio) * (1 - slipPct);
         torqueMult = ratio * (1 - slipPct * 0.5);
-        extraLabel = 'Belt Slip';
-        extraValue = `${Math.round(slipPct * 100)}%`;
+        extraLabel = 'Axle spacing';
+        extraValue = `${state.beltSpacingStuds} studs · ${Math.round(slipPct * 100)}% slip`;
       }
 
       if (state.mode === 'worm' && state.backDriveTest) dirText = 'Self-locked';
@@ -1020,7 +1149,7 @@
       ctx.fill();
       ctx.stroke();
 
-      const holes = Math.round(dist / studPx);
+      const holes = Math.max(1, Math.round(dist / studPx));
       for (let i = 0; i <= holes; i++) {
         ctx.beginPath();
         ctx.arc(i * studPx, 0, studPx * 0.24, 0, Math.PI * 2);
@@ -1132,6 +1261,26 @@
     function renderGearMode() {
       const connected = state.gears.filter((g) => g.connected && !g.isDriver);
       const lastDrivenId = connected.length > 0 ? connected[connected.length - 1].id : null;
+
+      // Draw a Technic support beam behind the axle centres. A nearest-neighbour
+      // spanning path keeps every placed axle represented without changing gear positions.
+      if (state.gears.length > 1) {
+        const remaining = new Set(state.gears);
+        let current = state.gears.find((g) => g.isDriver) || state.gears[0];
+        remaining.delete(current);
+        while (remaining.size) {
+          let next = null, best = Infinity;
+          for (const candidate of remaining) {
+            const d = Math.hypot(candidate.gx - current.gx, candidate.gy - current.gy);
+            if (d < best) { best = d; next = candidate; }
+          }
+          if (!next) break;
+          const a = gridToPx(current.gx, current.gy), b = gridToPx(next.gx, next.gy);
+          drawTechnicBeam(a.x, a.y, b.x, b.y);
+          remaining.delete(next);
+          current = next;
+        }
+      }
 
       state.gears.forEach((g) => {
         const pos = gridToPx(g.gx, g.gy);
@@ -1303,15 +1452,59 @@
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
+
+      // Recessed Technic-style pulley face and continuous outer belt groove.
       ctx.beginPath();
       ctx.arc(0, 0, r, 0, Math.PI * 2);
       ctx.fillStyle = '#1e293b';
       ctx.fill();
       ctx.strokeStyle = isHovered ? '#ffffff' : color;
-      ctx.lineWidth = isHovered ? 3 : 2.5;
+      ctx.lineWidth = Math.max(2, studPx * 0.055);
       ctx.stroke();
+
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.82, 0, Math.PI * 2);
+      ctx.strokeStyle = '#475569';
+      ctx.lineWidth = Math.max(1.5, studPx * 0.035);
+      ctx.stroke();
+
+      // Six evenly spaced lightening windows. They rotate with the pulley face.
+      const holeOrbit = r * 0.53;
+      const holeR = Math.max(2.5, r * 0.105);
+      for (let i = 0; i < 6; i++) {
+        const a = (Math.PI * 2 * i) / 6;
+        const hx = Math.cos(a) * holeOrbit;
+        const hy = Math.sin(a) * holeOrbit;
+        ctx.beginPath();
+        ctx.arc(hx, hy, holeR, 0, Math.PI * 2);
+        ctx.fillStyle = '#090e1a';
+        ctx.fill();
+        ctx.strokeStyle = '#64748b';
+        ctx.lineWidth = Math.max(1, studPx * 0.025);
+        ctx.stroke();
+      }
+
+      // Raised central hub with the cross-axle opening.
+      ctx.beginPath();
+      ctx.arc(0, 0, r * 0.25, 0, Math.PI * 2);
+      ctx.fillStyle = '#334155';
+      ctx.fill();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1.5, studPx * 0.04);
+      ctx.stroke();
+      const axleR = r * 0.14;
+      ctx.beginPath();
+      ctx.arc(0, 0, axleR, 0, Math.PI * 2);
+      ctx.fillStyle = '#090e1a';
+      ctx.fill();
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = Math.max(1, studPx * 0.025);
+      ctx.stroke();
+      const arm = axleR * 0.72, thick = axleR * 0.3;
+      ctx.fillStyle = color;
+      ctx.fillRect(-arm, -thick / 2, arm * 2, thick);
+      ctx.fillRect(-thick / 2, -arm, thick, arm * 2);
       ctx.restore();
-      drawCrossAxle(x, y, angle, color);
 
       if (badge) {
         ctx.save();
