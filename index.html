@@ -574,23 +574,24 @@
       } else if (state.mode === 'worm') {
         modeParamsCard.innerHTML = `
           <div class="flex justify-between"><label for="worm-spacing-slider" class="${HEAD}">Shaft spacing</label><span id="worm-spacing-val" class="font-mono text-sm tabular-nums">${state.wormSpacingStuds} studs</span></div>
-          <input id="worm-spacing-slider" type="range" min="1" max="4" step="1" value="${state.wormSpacingStuds}" class="w-full" />
-          <p id="worm-mesh-status" class="text-sm ${getWormMeshingGeometry().meshError <= 0.3 ? 'text-emerald-300' : 'text-amber-300'}">${getWormMeshingGeometry().meshError <= 0.3 ? 'Good worm-tooth engagement' : 'Warning: worm and spur are poorly engaged at this offset'}</p>
+          <input id="worm-spacing-slider" type="range" min="1" max="4" step="0.5" value="${state.wormSpacingStuds}" class="w-full" />
+          <p id="worm-mesh-status" class="text-sm ${getWormMeshingGeometry().meshError <= 0.26 ? 'text-emerald-300' : 'text-amber-300'}">${getWormMeshingGeometry().meshError <= 0.26 ? 'Good worm-tooth engagement' : 'Warning: shaft spacing does not match the selected spur gear'}</p>
           <h2 class="${HEAD}">Self-lock test</h2>
           <button type="button" id="btn-backdrive" aria-pressed="${state.backDriveTest}" class="w-full min-h-9 px-2 py-2 rounded-md text-sm font-semibold border ${
             state.backDriveTest
               ? 'border-rose-400 bg-rose-950 text-rose-100'
               : 'border-slate-600 text-slate-100 hover:bg-slate-800'
           }">
-            ${state.backDriveTest ? 'Self-locked: the output cannot turn the worm' : 'Push the output to test the lock'}
+            ${state.backDriveTest ? 'Reverse load applied · worm is locked' : 'Apply reverse load to test self-locking'}
           </button>
         `;
         document.getElementById('worm-spacing-slider').addEventListener('input', (e) => {
-          state.wormSpacingStuds = parseInt(e.target.value, 10);
-          document.getElementById('worm-spacing-val').textContent = `${state.wormSpacingStuds} studs`;
+          state.wormSpacingStuds = parseFloat(e.target.value);
+          document.getElementById('worm-spacing-val').textContent = `${Number.isInteger(state.wormSpacingStuds) ? state.wormSpacingStuds : state.wormSpacingStuds.toFixed(1)} studs`;
           const g = getWormMeshingGeometry();
-          document.getElementById('worm-mesh-status').textContent = g.meshError <= 0.5 ? 'Good worm-tooth engagement' : 'Warning: worm and spur are poorly engaged at this offset';
-          document.getElementById('worm-mesh-status').className = `text-sm ${g.meshError <= 0.5 ? 'text-emerald-300' : 'text-amber-300'}`;
+          const goodMesh = g.meshError <= 0.26;
+          document.getElementById('worm-mesh-status').textContent = goodMesh ? 'Good worm-tooth engagement' : 'Warning: shaft spacing does not match the selected spur gear';
+          document.getElementById('worm-mesh-status').className = `text-sm ${goodMesh ? 'text-emerald-300' : 'text-amber-300'}`;
         });
         document.getElementById('btn-backdrive').addEventListener('click', () => {
           state.backDriveTest = !state.backDriveTest;
@@ -668,7 +669,7 @@
         if (state.slotTarget === 'driver') state.chainDriverTeeth = part.teeth;
         else state.chainDrivenTeeth = part.teeth;
       } else if (state.mode === 'worm') {
-        if (part.type === 'gear') state.wormDrivenTeeth = part.teeth;
+        if (part.type === 'gear') setWormDrivenGear(part.teeth);
         else showSlotHint('The worm is the fixed drive. Pick a spur gear to swap the driven gear.');
       } else if (state.mode === 'belt') {
         if (state.slotTarget === 'driver') state.beltDriver = part.id;
@@ -725,7 +726,7 @@
       const notes = {
         gear: 'Two gears mesh when their centres are (N₁+N₂)/16 studs apart. Use Driver spacing to test correct meshing and observe overlap or gaps.',
         chain: 'A chain turns both sprockets the same way. Drag the slack slider to see the chain sag on its loose side.',
-        worm: 'A single-start worm moves the spur gear one tooth per turn, so the ratio is 1:N. Pushing on the output cannot turn the worm back.',
+        worm: 'A single-start worm advances the wheel by one tooth per revolution. Match shaft spacing to the sum of the pitch radii. The reverse-load test demonstrates an ideal self-locking worm; real self-locking depends on friction and lead angle.',
         belt: 'A rubber band turns both pulleys the same way. Raise the load and the band starts to slip.',
       };
       modeExplanation.textContent = notes[state.mode];
@@ -734,26 +735,34 @@
     // =========================================================================
     // 7. CANVAS DRAG & DROP + POINTER INTERACTIONS
     // =========================================================================
+    function setWormDrivenGear(teeth) {
+      state.wormDrivenTeeth = teeth;
+      // Snap to the nearest half-stud centre distance so a newly selected
+      // wheel starts in mesh. The spacing slider can then be used to explore
+      // deliberate under-mesh and over-mesh conditions.
+      const idealSpacing = teeth / 16 + 0.5;
+      state.wormSpacingStuds = Math.round(idealSpacing * 2) / 2;
+    }
+
     function getWormMeshingGeometry() {
-      // Spur gear pitch radius in studs (8T=0.5, 16T=1.0, 24T=1.5, 40T=2.5) + tooth tip extension
-      const spurPitchStuds = state.wormDrivenTeeth / 16;
-      const spurOuterStuds = spurPitchStuds + 0.1;
-      // Worm half-thickness in studs so its helical threads interlock with spur teeth
-      const wormHalfHeightStuds = 0.42;
-      const meshOverlapStuds = 0.08;
-      // Both axle centres sit on integer stud-grid intersections. The worm remains
-      // perpendicular to the spur shaft; the selected integer offset controls mesh quality.
-      const drivenX = 0;
-      const drivenY = 0;
-      const driverX = 0;
-      const idealOffset = spurOuterStuds + wormHalfHeightStuds - meshOverlapStuds;
-      const driverY = -state.wormSpacingStuds;
-      const contactY = drivenY - spurOuterStuds + meshOverlapStuds * 0.5;
+      // The worm and wheel have perpendicular shafts. For this simplified
+      // top-view model, the worm pitch radius is 0.5 stud and the wheel pitch
+      // radius follows the same 16 teeth per stud convention as the gear mode.
+      // Correct centre distance is therefore the sum of the two pitch radii.
+      const wheelPitchRadius = state.wormDrivenTeeth / 16;
+      const wormPitchRadius = 0.5;
+      const wormVisualRadius = 0.42;
+      const idealOffset = wheelPitchRadius + wormPitchRadius;
+      const driven = { x: 0, y: 0 };
+      const driver = { x: 0, y: -state.wormSpacingStuds };
+      const contact = { x: 0, y: -wheelPitchRadius };
 
       return {
-        driver: { x: driverX, y: driverY, rStuds: wormHalfHeightStuds },
-        driven: { x: drivenX, y: drivenY, rStuds: spurPitchStuds },
-        contact: { x: 0, y: contactY },
+        driver: { ...driver, rStuds: wormVisualRadius },
+        driven: { ...driven, rStuds: wheelPitchRadius },
+        contact,
+        wheelPitchRadius,
+        wormPitchRadius,
         idealOffset,
         meshError: Math.abs(state.wormSpacingStuds - idealOffset),
       };
@@ -870,7 +879,7 @@
           else state.chainDrivenTeeth = part.teeth;
         } else if (state.mode === 'worm') {
           if (slot === 'driven' && part.type === 'gear') {
-            state.wormDrivenTeeth = part.teeth;
+            setWormDrivenGear(part.teeth);
           }
         } else if (state.mode === 'belt') {
           if (slot === 'driver') state.beltDriver = part.id;
@@ -935,7 +944,7 @@
           const slot = detectSlotAtPx(px, py);
           if (!slot) showSlotHint();
           else if (state.mode === 'chain') { if (slot === 'driver') state.chainDriverTeeth = part.teeth; else state.chainDrivenTeeth = part.teeth; }
-          else if (state.mode === 'worm' && slot === 'driven' && part.type === 'gear') state.wormDrivenTeeth = part.teeth;
+          else if (state.mode === 'worm' && slot === 'driven' && part.type === 'gear') setWormDrivenGear(part.teeth);
           else if (state.mode === 'belt') { if (slot === 'driver') state.beltDriver = part.id; else state.beltDriven = part.id; }
           renderModeParams();
         }
@@ -1071,10 +1080,14 @@
         extraValue = `${state.chainSpacingStuds} studs`;
       } else if (state.mode === 'worm') {
         ratio = state.wormDrivenTeeth;
-        outputRPM = state.inputRPM / ratio;
-        torqueMult = ratio;
+        const wormGeometry = getWormMeshingGeometry();
+        const wormHasContact = wormGeometry.meshError <= 0.26;
+        // No tooth contact means no transmitted motion. During the reverse-load
+        // test, the ideal self-locking model holds both shafts stationary.
+        outputRPM = (wormHasContact && !state.backDriveTest) ? state.inputRPM / ratio : 0;
+        torqueMult = wormHasContact ? ratio : 0;
         extraLabel = 'Shaft spacing';
-        extraValue = `${state.wormSpacingStuds} studs · 90°`;
+        extraValue = `${Number.isInteger(state.wormSpacingStuds) ? state.wormSpacingStuds : state.wormSpacingStuds.toFixed(1)} studs · 90°`;
       } else if (state.mode === 'belt') {
         const pIn = BELT_PARTS.find((p) => p.id === state.beltDriver);
         const pOut = BELT_PARTS.find((p) => p.id === state.beltDriven);
@@ -1436,17 +1449,27 @@
       ctx.fillText('DRIVE', pDriver.x, pDriver.y - wormH / 2 - 12);
       ctx.restore();
 
-      // Subtle meshing contact indicator where worm thread pushes spur gear tooth
-      if (!state.backDriveTest && Math.abs(state.inputRPM) > 0 && state.isPlaying) {
-        const pulse = 0.65 + 0.35 * Math.sin(state.wormDriverAngle * 4);
+      // Show the actual mesh point. During the self-lock test, show a red
+      // reverse-load marker to make clear that the output is trying to drive the worm.
+      if (geom.meshError <= 0.26) {
+        const pulse = state.backDriveTest ? 0.9 : 0.55 + 0.35 * Math.sin(state.wormDriverAngle * 4);
         ctx.save();
-        ctx.strokeStyle = `rgba(251, 191, 36, ${pulse})`;
-        ctx.fillStyle = `rgba(251, 191, 36, ${pulse * 0.25})`;
+        ctx.strokeStyle = state.backDriveTest ? `rgba(248, 113, 113, ${pulse})` : `rgba(251, 191, 36, ${pulse})`;
+        ctx.fillStyle = state.backDriveTest ? `rgba(248, 113, 113, 0.25)` : `rgba(251, 191, 36, ${pulse * 0.25})`;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.arc(pContact.x, pContact.y, studPx * 0.18, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
+        if (state.backDriveTest) {
+          ctx.beginPath();
+          ctx.moveTo(pContact.x + studPx * 0.3, pContact.y - studPx * 0.35);
+          ctx.lineTo(pContact.x + studPx * 0.75, pContact.y - studPx * 0.35);
+          ctx.lineTo(pContact.x + studPx * 0.58, pContact.y - studPx * 0.52);
+          ctx.moveTo(pContact.x + studPx * 0.75, pContact.y - studPx * 0.35);
+          ctx.lineTo(pContact.x + studPx * 0.58, pContact.y - studPx * 0.18);
+          ctx.stroke();
+        }
         ctx.restore();
       }
     }
@@ -1570,10 +1593,14 @@
           state.chainDrivenAngle += outRad * dt;
           state.chainPhase += inRad * (state.chainDriverTeeth / 16) * studPx * dt;
         } else if (state.mode === 'worm') {
-          const wormDelta = inRad * dt;
-          state.wormDriverAngle += wormDelta;
-          // 1 full revolution of 1-start worm advances spur gear by exactly 1 tooth (2*PI / teeth)
-          state.wormDrivenAngle += (wormDelta / (Math.PI * 2)) * ((Math.PI * 2) / state.wormDrivenTeeth);
+          // The worm can spin freely when the teeth are out of mesh, but it
+          // cannot be back-driven in the ideal self-lock test.
+          if (!state.backDriveTest) state.wormDriverAngle += inRad * dt;
+          if (!state.backDriveTest && getWormMeshingGeometry().meshError <= 0.26) {
+            // One worm revolution advances a single-start wheel by one tooth.
+            // Drive the rendered wheel from the same signed RPM shown in telemetry.
+            state.wormDrivenAngle += outRad * dt;
+          }
         } else if (state.mode === 'belt') {
           state.beltDriverAngle += inRad * dt;
           state.beltDrivenAngle += outRad * dt;
